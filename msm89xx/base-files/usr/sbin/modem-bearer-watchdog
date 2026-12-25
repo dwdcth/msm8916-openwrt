@@ -877,11 +877,11 @@ while true; do
                         /etc/init.d/modemmanager restart >/dev/null 2>&1 || true
                         sleep 5
                     fi
-                    ZOMBIE_MODE=$(qmicli -d "$ZOMBIE_QMI_DEV" --dms-get-operating-mode 2>/dev/null | sed -n "s/.*Mode: '\(.*\)'/\1/p")
+                    ZOMBIE_MODE=$(qmicli -p -d "$ZOMBIE_QMI_DEV" --dms-get-operating-mode 2>/dev/null | sed -n "s/.*Mode: '\(.*\)'/\1/p")
                     case "$ZOMBIE_MODE" in
                         shutting-down|offline|low-power|persistent-low-power)
                             logger -t modem-stall-watchdog "ZOMBIE: DMS mode '${ZOMBIE_MODE}'; attempting --dms-set-operating-mode=online"
-                            qmicli -d "$ZOMBIE_QMI_DEV" --dms-set-operating-mode=online >/dev/null 2>&1 || true ;;
+                            qmicli -p -d "$ZOMBIE_QMI_DEV" --dms-set-operating-mode=online >/dev/null 2>&1 || true ;;
                         *)
                             logger -t modem-stall-watchdog "ZOMBIE: DMS mode '${ZOMBIE_MODE:-unknown}'; modem already online, no nudge" ;;
                     esac

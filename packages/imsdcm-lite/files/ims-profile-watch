@@ -1,0 +1,108 @@
+#!/bin/sh
+#
+# ims-profile-watch - keep the "ims" WDS profile flagged across modem restarts
+# and give a cold-booted IMS stack a one-shot nudge if it never registers.
+
+RPROC=${RPROC_STATE:-/sys/class/remoteproc/remoteproc0/state}
+SETUP=${IMS_PROFILE_SETUP:-/usr/sbin/ims-profile-setup}
+QMI=${QMI_DEV:-/dev/wwan0qmi0}
+WAIT_MM=${IMS_WAIT_MM:-60}
+POLL_US=${IMS_POLL_US:-500000}
+
+log() { logger -t ims-profile-watch "$*"; }
+nap() { usleep "$1" 2>/dev/null || sleep 1; }
+
+ims_is_registered() {
+	if timeout 10 qmicli -d qrtr://0 --imsa-get-ims-registration-status 2>/dev/null |
+		grep -q "Status: 'registered'"; then
+		return 0
+	fi
+	# MPSS.DPM.1.0 returns 4-byte reg status omitted by libqmi; check services too.
+	if timeout 10 qmicli -d qrtr://0 --imsa-get-ims-services-status 2>/dev/null |
+		grep -q "Status: 'available'"; then
+		return 0
+	fi
+	return 1
+}
+
+wait_mm() {
+	local i=0
+	while [ "$i" -lt "$WAIT_MM" ]; do
+		timeout 10 mmcli -m any -K >/dev/null 2>&1 && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+modem_boot() {
+	log "modem restart detected"
+
+	if [ -x "$SETUP" ]; then
+		"$SETUP" || log "ims-profile-setup failed"
+	else
+		log "$SETUP missing"
+	fi
+
+	if ! wait_mm; then
+		log "ModemManager did not come back, giving up"
+		return
+	fi
+
+	log "resetting ModemManager's view of the modem"
+	timeout 20 mmcli -m any --disable >/dev/null 2>&1
+
+	log "restarting imsdcm before LTE attach"
+	/etc/init.d/imsdcm restart >/dev/null 2>&1
+	sleep 4
+	timeout 30 mmcli -m any --enable >/dev/null 2>&1
+	sleep 12
+}
+
+boot_nudge() {
+	local i=0
+
+	# Wait for the modem to be up and publishing IMSA (service 33).
+	while [ "$i" -lt 60 ]; do
+		if [ "$(cat "$RPROC" 2>/dev/null)" = running ] &&
+			qrtr-lookup 2>/dev/null | awk '$1 == 33 { f = 1 } END { exit f ? 0 : 1 }'; then
+			break
+		fi
+		sleep 2
+		i=$((i + 1))
+	done
+	[ "$i" -lt 60 ] || return 0
+
+	sleep 15
+
+	i=0
+	while [ "$i" -lt 30 ]; do
+		ims_is_registered && return 0
+		sleep 2
+		i=$((i + 1))
+	done
+
+	log "IMS stack is up but not registered; restarting imsdcm once to re-trigger"
+	/etc/init.d/imsdcm restart >/dev/null 2>&1
+}
+
+last=$(cat "$RPROC" 2>/dev/null)
+seen_running=0
+[ "$last" = running ] && seen_running=1
+log "watching $RPROC (state ${last:-unknown})"
+
+boot_nudge &
+
+while :; do
+	state=$(cat "$RPROC" 2>/dev/null)
+	if [ "$state" = running ] && [ "$last" != running ]; then
+		if [ "$seen_running" = 1 ]; then
+			modem_boot
+		else
+			log "modem up at AP boot"
+		fi
+		seen_running=1
+	fi
+	last=$state
+	nap "$POLL_US"
+done

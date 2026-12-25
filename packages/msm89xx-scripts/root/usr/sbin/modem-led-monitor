@@ -106,7 +106,7 @@ apply_signal()
                 # No SIM: the modem can never register, so the panel shows
                 # nothing for it instead of blinking "searching" forever.
                 nosim)
-                        led_apply "$LED" "$(led_role_spec wan_fault ok)"
+                        led_apply "$LED" "$(led_role_spec wan_fault nosim ok)"
                         led_apply "$LED_GREEN" "$(led_role_spec wan nosim)"
                         ;;
         esac

@@ -44,11 +44,17 @@ USAGE
 esac
 
 POLL=5
+LOW_PCT=20
 
 . /usr/share/msm89xx/leds.sh
 
 GREEN=$(led_role_lamp bat_green) || GREEN=""
 RED=$(led_role_lamp bat_red) || RED=""
+
+IS_JZ08U=0
+case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
+        *jz08u-v10*) IS_JZ08U=1 ;;
+esac
 
 find_battery()
 {
@@ -68,8 +74,17 @@ apply()
 {
         case "$1" in
                 none|idle)
+                        if [ "$IS_JZ08U" = "1" ]; then
+                                led_apply "$RED" "$(led_role_spec bat_red off)"
+                                led_apply "$GREEN" "on"
+                        else
+                                led_apply "$GREEN" "$(led_role_spec bat_green off)"
+                                led_apply "$RED" "$(led_role_spec bat_red off)"
+                        fi
+                        ;;
+                low)
                         led_apply "$GREEN" "$(led_role_spec bat_green off)"
-                        led_apply "$RED" "$(led_role_spec bat_red off)"
+                        led_apply "$RED" "on"
                         ;;
                 charging)
                         led_apply "$RED" "$(led_role_spec bat_red off)"
@@ -102,6 +117,8 @@ while true; do
 
                 if ! echo "$CAP" | grep -qE '^[0-9]+$'; then
                         STATE="error"
+                elif [ "$IS_JZ08U" = "1" ] && [ "$CAP" -le "$LOW_PCT" ]; then
+                        STATE="low"
                 else
                         case "$STATUS" in
                                 Charging)     STATE="charging" ;;

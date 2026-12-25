@@ -16,7 +16,21 @@
 ###############################################################################
 
 if [ -z "$(uci -q get network.modem.proto 2>/dev/null)" ]; then
-	uci -q batch << 'EOF'
+	case "$(cat /tmp/sysinfo/board_name 2>/dev/null)" in
+		*jz08u-v10*)
+			uci -q batch << 'EOF'
+set network.modem=interface
+set network.modem.proto='modemmanager'
+set network.modem.device='qcom-soc'
+set network.modem.auth='none'
+set network.modem.apn='3gnet'
+set network.modem.iptype='ipv4v6'
+set network.modem.ifname='wwan0'
+set network.modem.metric='10'
+EOF
+			;;
+		*)
+			uci -q batch << 'EOF'
 set network.modem=interface
 set network.modem.proto='modemmanager'
 set network.modem.device='qcom-soc'
@@ -27,6 +41,8 @@ set network.modem.preferredmode='none'
 set network.modem.ifname='wwan0'
 set network.modem.metric='50'
 EOF
+			;;
+	esac
 fi
 
 uci -q del_list firewall.@zone[1].network='modem' 2>/dev/null || true
@@ -149,6 +165,32 @@ fi
 ###############################################################################
 
 [ -x /usr/sbin/wifi-defaults ] && /usr/sbin/wifi-defaults
+
+# JZ08U V10 first-boot LED role defaults & external SIM slot default.
+case "$(cat /tmp/sysinfo/board_name 2>/dev/null)" in
+	*jz08u-v10*)
+		if [ "$(uci -q get leds.wifi.lamp 2>/dev/null)" = "auto" ]; then
+			uci -q batch << 'EOF'
+set leds.wifi.lamp='blue:wan'
+set leds.wifi.client='on'
+set leds.wifi.ap_sta='on'
+set leds.wifi_fault.lamp='blue:wlan'
+set leds.wan.lamp='green:wan'
+set leds.wan_fault.lamp='green:wlan'
+set leds.wan_fault.nosim='on'
+set leds.data.lamp='none'
+set leds.bat_green.lamp='red:wan'
+set leds.bat_red.lamp='red:bat'
+EOF
+		fi
+		if [ -z "$(uci -q get sim.main.slot 2>/dev/null)" ]; then
+			uci -q batch << 'EOF'
+set sim.main=sim
+set sim.main.slot='3'
+EOF
+		fi
+		;;
+esac
 
 uci commit
 

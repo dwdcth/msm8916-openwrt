@@ -648,7 +648,10 @@ provision_network() {
 	# the same HiMI baseband family as HMUF02-V5 (see /lib/himi-ok.sh).
 	local target_eps="default"
 	case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
-		*hmu05*|*hmuf02v5*|*mifib-v12*|*uz801*|*uf02*) target_eps="none" ;;
+		*hmu05*|*hmuf02v5*|*mifib-v12*|*uz801*|*uf02*|*jz08u-v10*) target_eps="none" ;;
+	esac
+	case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
+		*jz08u-v10*) target_allowed=""; target_preferred="" ;;
 	esac
 
 	cur_apn=$(uci -q get network.modem.apn || echo "")
@@ -674,7 +677,11 @@ provision_network() {
 			uci set network.modem.init_epsbearer="$target_eps"
 		fi
 		uci set network.modem.peerdns='1'
-		uci set network.modem.allowedmode="$target_allowed"
+		if [ -n "$target_allowed" ]; then
+			uci set network.modem.allowedmode="$target_allowed"
+		else
+			uci -q delete network.modem.allowedmode
+		fi
 		if [ -n "$target_preferred" ]; then
 			uci set network.modem.preferredmode="$target_preferred"
 		else

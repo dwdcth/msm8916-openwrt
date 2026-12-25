@@ -43,6 +43,9 @@ led_role_lamp()
 	v="$(uci -q get "leds.${role}.lamp" 2>/dev/null)"
 
 	case "$v" in
+		none|off)
+			return 1
+			;;
 		""|auto)
 			led_role_default "$role"
 			;;
@@ -66,12 +69,16 @@ led_role_default()
 	case "$1" in
 		wifi)
 			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
-				*hmuf02v5*) led_pick blue:wlan blue:wan ;;
-				*)          led_pick green:wlan green:wan ;;
+				*jz08u-v10*) led_pick blue:wan ;;
+				*hmuf02v5*)  led_pick blue:wlan blue:wan ;;
+				*)           led_pick green:wlan green:wan ;;
 			esac
 			;;
 		wifi_fault)
-			led_pick red:wlan
+			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
+				*jz08u-v10*) led_pick blue:wlan ;;
+				*)           led_pick red:wlan ;;
+			esac
 			;;
 		wan)
 			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
@@ -80,16 +87,22 @@ led_role_default()
 			esac
 			;;
 		wan_fault)
-			led_pick red:wan 4g_type red:power
+			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
+				*jz08u-v10*) led_pick green:wlan ;;
+				*)           led_pick red:wan 4g_type red:power ;;
+			esac
 			;;
 		data)
 			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
-				*hmuf02v5*) return 1 ;;
+				*hmuf02v5*|*jz08u-v10*) return 1 ;;
 				*)          led_pick blue:wan blue:wlan ;;
 			esac
 			;;
 		bat_green)
-			led_pick green:bat green:charging
+			case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
+				*jz08u-v10*) led_pick red:wan ;;
+				*)           led_pick green:bat green:charging ;;
+			esac
 			;;
 		bat_red)
 			led_pick red:bat red:charging

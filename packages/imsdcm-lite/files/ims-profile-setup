@@ -1,0 +1,57 @@
+#!/bin/sh
+#
+# Ensure the "ims" 3GPP WDS profile exists as early as possible after the modem
+# appears, and ALWAYS flag it IMCN=1 + PCSCF-via-PCO=1.
+#
+# On MPSS.DPM.1.0 (e.g. JZ08U V10), the profile entry itself can survive a
+# modem boot while its IMCN/PCSCF-via-PCO flags reset to 0, so we must re-apply
+# WDS Modify Profile (0x0028) even when APN 'ims' is already present.
+
+DEV=/dev/wwan0qmi0
+READY=/var/run/ims-profile-ready
+
+log() { logger -t ims-profile "$*"; }
+
+rm -f "$READY"
+
+i=0
+while [ ! -e "$DEV" ] && [ $i -lt 600 ]; do
+	usleep 100000
+	i=$((i + 1))
+done
+
+if [ ! -e "$DEV" ]; then
+	log "no $DEV after 60 s, giving up"
+	touch "$READY"
+	exit 1
+fi
+
+idx=""
+j=0
+while [ $j -lt 100 ]; do
+	list=$(qmicli -d "$DEV" --device-open-proxy --wds-get-profile-list=3gpp 2>/dev/null)
+	if echo "$list" | grep -q "APN: 'ims'"; then
+		idx=$(echo "$list" | awk "/3gpp -/{p=\$1; gsub(/[^0-9]/,\"\",p)} /APN: 'ims'/{print p; exit}")
+		[ -n "$idx" ] && break
+	elif [ -n "$list" ]; then
+		idx=$(qmicli -d "$DEV" --device-open-proxy \
+			--wds-create-profile=3gpp,apn=ims,pdp-type=IPV4V6 2>/dev/null |
+			sed -n "s/.*Profile index: '\([0-9][0-9]*\)'.*/\1/p")
+		[ -n "$idx" ] && break
+	fi
+	usleep 100000
+	j=$((j + 1))
+done
+
+if [ -z "$idx" ]; then
+	log "could not locate or create the ims profile"
+	touch "$READY"
+	exit 1
+fi
+
+hexidx=$(printf '%02x%02x' 0 "$idx")
+qmi-raw "$DEV" 1 0x0028 0x01="$hexidx" 0x1f=01 0x22=01 >/dev/null 2>&1
+
+log "ims profile $idx ready, IMCN and PCSCF-via-PCO set"
+touch "$READY"
+exit 0

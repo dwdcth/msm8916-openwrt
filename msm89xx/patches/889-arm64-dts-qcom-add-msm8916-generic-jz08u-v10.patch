@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/msm8916-generic-jz08u-v10.dts
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,283 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * JZ08U V10 (PCB: JZ08U_V10_20230305) — 3-SIM battery MiFi (Micro-USB,
@@ -23,14 +23,13 @@
 + *   sim3_switch_gpio  GPIO1   external physical SIM slot
 + *   sim_hotdet_gpio   GPIO20  re-announce pulse
 + *
-+ * LEDs (active-high TLMM, verified from /sys/kernel/debug/gpio and stock DTB;
-+ * exact physical lamp roles to be confirmed on-bench with led-probe):
-+ *   red        GPIO114 -> red:wan     (primary bank)
-+ *   green      GPIO31  -> green:wan   (primary bank)
-+ *   blue       GPIO7   -> blue:wan    (primary bank)
-+ *   red_sec    GPIO115 -> red:bat     (secondary bank)
-+ *   green_sec  GPIO9   -> green:wlan  (secondary bank)
-+ *   blue_sec   GPIO6   -> blue:wlan   (secondary bank)
++ * LEDs (active-high TLMM, physically verified on bench):
++ *   red        GPIO114 -> red:wan     (top-right power green LED; default on)
++ *   green      GPIO31  -> green:wan   (top-left signal green LED)
++ *   blue       GPIO7   -> blue:wan    (bottom-right WiFi green LED)
++ *   red_sec    GPIO115 -> red:bat     (top-right power red LED)
++ *   green_sec  GPIO9   -> green:wlan  (top-left signal red LED)
++ *   blue_sec   GPIO6   -> blue:wlan   (bottom-left SMS LED, unpopulated/cold-soldered)
 + *
 + * Keys (stock DTB):
 + *   key_f2  GPIO37   active-high, pull-down (wired to button_restart)
@@ -146,7 +145,7 @@
 +		function = LED_FUNCTION_WAN;
 +		color = <LED_COLOR_ID_RED>;
 +		gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>;
-+		default-state = "off";
++		default-state = "on";
 +		retain-state-suspended;
 +	};
 +
@@ -209,7 +208,7 @@
 +	led-sim3 {
 +		label = "sim3_switch_gpio";
 +		gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
-+		default-state = "off";
++		default-state = "on";
 +		retain-state-suspended;
 +	};
 +

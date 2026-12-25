@@ -20,7 +20,8 @@ grep -qE "jz02,generic|jz08u-v10,generic" /proc/device-tree/compatible 2>/dev/nu
 
 start() {
 	local slot L
-	slot="$(uci -q get sim.slot 2>/dev/null)"
+	slot="$(uci -q get sim.main.slot 2>/dev/null)"
+	[ -n "$slot" ] || slot="$(uci -q get sim.slot 2>/dev/null)"
 	[ -n "$slot" ] || slot=3
 	case "$slot" in
 		1|2|3) ;;
