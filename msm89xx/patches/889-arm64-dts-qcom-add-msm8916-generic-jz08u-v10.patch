@@ -1,0 +1,287 @@
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/msm8916-generic-jz08u-v10.dts
+@@ -0,0 +1,284 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * JZ08U V10 (PCB: JZ08U_V10_20230305) — 3-SIM battery MiFi (Micro-USB,
++ * LEDs, no LCD), Qualcomm MSM8916.
++ *
++ * Hardware facts recovered from the live stock Android 4.4.4 firmware
++ * (eng.richal.20230403, kernel 3.10.28) and its decompiled QCDT DTB
++ * (MSM 8916 512MB MTP, board-id <0x08 0x100>) on 2026-12-25:
++ *   - eMMC: SK hynix H4G1d, 7,634,944 x 512B sectors (0x748000),
++ *     27-partition stock layout with misc + recovery
++ *   - Battery pack label: Cs-T3 / KPS-JZ06-X-MA, 3.8 V nominal,
++ *     2100 mAh (7.98 Wh), 4.35 V max charge voltage (stock Android DT
++ *     ships the generic "palladium_1500mah" 4.2 V profile, same as JZ02)
++ *   - Thermistor: PM8916 VADC channel@30 (batt_therm, 16 ms settle)
++ *   - Baseband: PM.1.0.c7-00193-M8916EAAAANVZM-1
++ *
++ * SIM switch lines (exact match to JZ02 / JZ0145, stock names kept):
++ *   sim1_switch_gpio  GPIO22  embedded China Telecom eSIM (89861123210044398200)
++ *   sim2_switch_gpio  GPIO23  second SIM line
++ *   sim3_switch_gpio  GPIO1   external physical SIM slot
++ *   sim_hotdet_gpio   GPIO20  re-announce pulse
++ *
++ * LEDs (active-high TLMM, verified from /sys/kernel/debug/gpio and stock DTB;
++ * exact physical lamp roles to be confirmed on-bench with led-probe):
++ *   red        GPIO114 -> red:wan     (primary bank)
++ *   green      GPIO31  -> green:wan   (primary bank)
++ *   blue       GPIO7   -> blue:wan    (primary bank)
++ *   red_sec    GPIO115 -> red:bat     (secondary bank)
++ *   green_sec  GPIO9   -> green:wlan  (secondary bank)
++ *   blue_sec   GPIO6   -> blue:wlan   (secondary bank)
++ *
++ * Keys (stock DTB):
++ *   key_f2  GPIO37   active-high, pull-down (wired to button_restart)
++ *   key_f3  GPIO107  active-low,  pull-up   (unwired pending bench test)
++ */
++
++/dts-v1/;
++
++#include "msm8916-ufi.dtsi"
++
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/iio/qcom,spmi-vadc.h>
++#include <dt-bindings/leds/common.h>
++
++/ {
++	model = "JZ08U V10 4G LTE MiFi";
++	compatible = "jz08u-v10,generic", "qcom,msm8916";
++
++	battery: battery {
++		compatible = "simple-battery";
++		device-chemistry = "lithium-ion-polymer";
++
++		voltage-min-design-microvolt = <3350000>;
++		/* 4.40 V design max leaves headroom for charger regulation tolerance;
++		 * the actual charge limit matches the Cs-T3 pack label (4.35 V). */
++		voltage-max-design-microvolt = <4400000>;
++		charge-full-design-microamp-hours = <2100000>;
++
++		charge-term-current-microamp = <100000>;
++		constant-charge-current-max-microamp = <1000000>;
++		constant-charge-voltage-max-microvolt = <4350000>;
++
++		factory-internal-resistance-micro-ohms = <140000>;
++
++		/* 5 temperatures x 31 points, 4.35 V OCV curve shared with JZ02. */
++		ocv-capacity-celsius = <(-20) 0 25 40 60>;
++
++		/* -20 C */
++		ocv-capacity-table-0 =
++			<4300000 100>, <4264000 95>, <4223000 90>, <4181000 85>,
++			<4140000 80>, <4062000 75>, <4010000 70>, <3960000 65>,
++			<3915000 60>, <3895000 55>, <3882000 50>, <3869000 45>,
++			<3856000 40>, <3831000 35>, <3807000 30>, <3783000 25>,
++			<3742000 20>, <3671000 16>, <3627000 13>, <3603000 11>,
++			<3591000 10>, <3564000 9>, <3552000 8>, <3516000 7>,
++			<3481000 6>, <3457000 5>, <3421000 4>, <3398000 3>,
++			<3374000 2>, <3362000 1>, <3350000 0>;
++
++		/* 0 C */
++		ocv-capacity-table-1 =
++			<4300000 100>, <4270000 95>, <4229000 90>, <4199000 85>,
++			<4148000 80>, <4109000 75>, <4061000 70>, <4006000 65>,
++			<3976000 60>, <3928000 55>, <3896000 50>, <3871000 45>,
++			<3856000 40>, <3831000 35>, <3807000 30>, <3783000 25>,
++			<3742000 20>, <3671000 16>, <3627000 13>, <3603000 11>,
++			<3591000 10>, <3564000 9>, <3552000 8>, <3516000 7>,
++			<3481000 6>, <3457000 5>, <3421000 4>, <3398000 3>,
++			<3374000 2>, <3362000 1>, <3350000 0>;
++
++		/* 25 C */
++		ocv-capacity-table-2 =
++			<4300000 100>, <4270000 95>, <4229000 90>, <4199000 85>,
++			<4148000 80>, <4109000 75>, <4061000 70>, <4006000 65>,
++			<3976000 60>, <3928000 55>, <3896000 50>, <3871000 45>,
++			<3856000 40>, <3831000 35>, <3807000 30>, <3783000 25>,
++			<3742000 20>, <3671000 16>, <3627000 13>, <3603000 11>,
++			<3591000 10>, <3564000 9>, <3552000 8>, <3516000 7>,
++			<3481000 6>, <3457000 5>, <3421000 4>, <3398000 3>,
++			<3374000 2>, <3362000 1>, <3350000 0>;
++
++		/* 40 C */
++		ocv-capacity-table-3 =
++			<4300000 100>, <4270000 95>, <4229000 90>, <4199000 85>,
++			<4148000 80>, <4109000 75>, <4061000 70>, <4006000 65>,
++			<3976000 60>, <3928000 55>, <3896000 50>, <3871000 45>,
++			<3856000 40>, <3831000 35>, <3807000 30>, <3783000 25>,
++			<3742000 20>, <3671000 16>, <3627000 13>, <3603000 11>,
++			<3591000 10>, <3564000 9>, <3552000 8>, <3516000 7>,
++			<3481000 6>, <3457000 5>, <3421000 4>, <3398000 3>,
++			<3374000 2>, <3362000 1>, <3350000 0>;
++
++		/* 60 C */
++		ocv-capacity-table-4 =
++			<4299000 100>, <4270000 95>, <4229000 90>, <4199000 85>,
++			<4148000 80>, <4109000 75>, <4061000 70>, <4006000 65>,
++			<3976000 60>, <3928000 55>, <3896000 50>, <3871000 45>,
++			<3856000 40>, <3831000 35>, <3807000 30>, <3783000 25>,
++			<3742000 20>, <3671000 16>, <3627000 13>, <3603000 11>,
++			<3591000 10>, <3564000 9>, <3552000 8>, <3516000 7>,
++			<3481000 6>, <3457000 5>, <3421000 4>, <3398000 3>,
++			<3374000 2>, <3362000 1>, <3350000 0>;
++	};
++};
++
++/* Persistent kernel log (ramoops). */
++&reserved_memory {
++	ramoops@8db00000 {
++		compatible = "ramoops";
++		reg = <0x0 0x8db00000 0x0 0x00100000>;
++		record-size = <0x00040000>;
++		console-size = <0x00040000>;
++		pmsg-size = <0x00040000>;
++		ecc-size = <16>;
++	};
++};
++
++&{/leds} {
++	/delete-node/ led-r;
++	/delete-node/ led-g;
++	/delete-node/ led-b;
++
++	led-wan-red {
++		function = LED_FUNCTION_WAN;
++		color = <LED_COLOR_ID_RED>;
++		gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-wan-green {
++		function = LED_FUNCTION_WAN;
++		color = <LED_COLOR_ID_GREEN>;
++		gpios = <&tlmm 31 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-wan-blue {
++		function = LED_FUNCTION_WAN;
++		color = <LED_COLOR_ID_BLUE>;
++		gpios = <&tlmm 7 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-bat-red {
++		label = "red:bat";
++		gpios = <&tlmm 115 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-wlan-green {
++		function = LED_FUNCTION_WLAN;
++		color = <LED_COLOR_ID_GREEN>;
++		gpios = <&tlmm 9 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-wlan-blue {
++		function = LED_FUNCTION_WLAN;
++		color = <LED_COLOR_ID_BLUE>;
++		gpios = <&tlmm 6 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	/*
++	 * SIM switch lines (stock Android names kept verbatim for sim-select).
++	 */
++	led-sim1 {
++		label = "sim1_switch_gpio";
++		gpios = <&tlmm 22 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-sim2 {
++		label = "sim2_switch_gpio";
++		gpios = <&tlmm 23 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-sim3 {
++		label = "sim3_switch_gpio";
++		gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++
++	led-sim-hotdet {
++		label = "sim_hotdet_gpio";
++		gpios = <&tlmm 20 GPIO_ACTIVE_HIGH>;
++		default-state = "off";
++		retain-state-suspended;
++	};
++};
++
++&gpio_leds_default {
++	pins = "gpio1", "gpio6", "gpio7", "gpio9", "gpio20",
++	       "gpio22", "gpio23", "gpio31", "gpio114", "gpio115";
++};
++
++/*
++ * Reset key from stock DTB (key_f2: GPIO37, active-high, pull-down;
++ * same line as JZ0145).  key_f3 (GPIO107, active-low, pull-up) is left
++ * unmapped until verified physically.
++ */
++&button_restart {
++	gpios = <&tlmm 37 GPIO_ACTIVE_HIGH>;
++};
++
++&button_default {
++	pins = "gpio37";
++	bias-pull-down;
++};
++
++&pm8916_usbin {
++	status = "disabled";
++};
++
++&pm8916_charger {
++	monitored-battery = <&battery>;
++
++	qcom,fast-charge-safe-voltage = <4350000>;
++	qcom,fast-charge-safe-current = <1000000>;
++
++	status = "okay";
++};
++
++&pm8916_bms {
++	monitored-battery = <&battery>;
++	power-supplies = <&pm8916_charger>;
++
++	io-channels = <&pm8916_vadc VADC_LR_MUX1_BAT_THERM>;
++	io-channel-names = "batt-therm";
++
++	status = "okay";
++};
++
++&pm8916_vadc {
++	channel@30 {
++		reg = <VADC_LR_MUX1_BAT_THERM>;
++		qcom,pre-scaling = <1 1>;
++		qcom,ratiometric;
++		qcom,hw-settle-time = <16000>;
++	};
++};
++
++&usb {
++	dr_mode = "peripheral";
++	extcon = <&pm8916_charger>;
++};
++
++&usb_hs_phy {
++	extcon = <&pm8916_charger>;
++};
++
++/* Hold the modem A2 power rail on to avoid SSR assertion on runtime suspend. */
++&bam_dmux {
++	qcom,a2-pin;
++};

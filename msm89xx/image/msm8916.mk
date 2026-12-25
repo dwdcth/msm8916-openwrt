@@ -308,4 +308,24 @@ define Device/generic-mf800b-lcd
 endef
 TARGET_DEVICES += generic-mf800b-lcd
 
+define Device/generic-jz08u-v10
+	$(Device/msm8916)
+	DEVICE_VENDOR := Generic
+	DEVICE_MODEL := JZ08U V10 4G LTE MiFi
+	DEVICE_DTS := msm8916-generic-jz08u-v10
+	SUPPORTED_DEVICES := jz08u-v10,generic
+	FILESYSTEMS := squashfs
+	# SK hynix H4G1d 4 GB eMMC (0x748000 sectors, verified via EDL & stock).
+	GPT_TOT_SECTORS := 7634944
+	# Battery MiFi with misc + recovery partitions.
+	GPT_RECOVERY := 1
+	DEVICE_PACKAGES := msm89xx-scripts wpad-basic-wolfssl rmtfs uci-usb-gadget \
+		block-mount f2fs-tools tar \
+		msm-firmware-dumper reboot-edl qcom-carrier-autocfg \
+		464xlat kmod-nat46 \
+		diag-efs diag-logtool msm89xx-firmware-upgrade luci-app-update-notify luci-app-led-setup \
+		luci-app-battery
+endef
+TARGET_DEVICES += generic-jz08u-v10
+
 endif
