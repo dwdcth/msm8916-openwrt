@@ -105,12 +105,13 @@ modemmanager_disconnect_owned_bearer() {
 }
 
 modemmanager_prepare_owned_bearer() {
-	local device="$1" plmn="$2" modemstatus registration packet_state attempt
+	local device="$1" plmn="$2" modemstatus state registration packet_state attempt
 
 	modemstatus=$(mmcli --modem="$device" --output-keyvalue) || return 1
+	state=$(modemmanager_get_field "$modemstatus" "modem.generic.state")
 	registration=$(modemmanager_get_field "$modemstatus" "modem.3gpp.registration-state")
-	case "$registration" in
-		home|roaming|home-csfb-not-preferred|roaming-csfb-not-preferred|home-rlo|roaming-rlo) ;;
+	case "$state:$registration" in
+		connected:*|*:home|*:roaming|*:home-csfb-not-preferred|*:roaming-csfb-not-preferred|*:home-rlo|*:roaming-rlo) ;;
 		*)
 			# An explicitly selected operator was handled by setup already.
 			[ -n "$plmn" ] ||
@@ -407,6 +408,7 @@ proto_modemmanager_init_config() {
 	proto_config_add_string init_password
 	proto_config_add_string init_user
 	proto_config_add_string init_apn
+	proto_config_add_int mtu
 	proto_config_add_defaults
 }
 
@@ -419,10 +421,33 @@ append_param() {
 	connectargs="${connectargs}${param}"
 }
 
+modemmanager_modes_match() {
+	local device="$1"
+	local want_allowed="$2"
+	local want_pref="$3"
+	local status cur cur_allowed cur_pref norm_cur norm_want
+
+	status=$(mmcli --modem="${device}" --output-keyvalue 2>/dev/null) || return 1
+	cur=$(modemmanager_get_field "${status}" "modem.generic.current-modes")
+	[ -n "${cur}" ] || return 1
+
+	cur_allowed=$(printf '%s\n' "${cur}" | sed -n 's/^allowed:[[:space:]]*\([^;]*\);.*/\1/p')
+	cur_pref=$(printf '%s\n' "${cur}" | sed -n 's/.*;[[:space:]]*preferred:[[:space:]]*\(.*\)$/\1/p')
+	norm_cur=$(printf '%s\n' "${cur_allowed}" | tr ',' '\n' | tr -d ' ' | grep -v '^$' | sort | tr '\n' '|')
+	norm_want=$(printf '%s\n' "${want_allowed}" | tr '|,' '\n' | tr -d ' ' | grep -v '^$' | sort | tr '\n' '|')
+
+	[ "${norm_cur}" = "${norm_want}" ] && [ "${cur_pref}" = "${want_pref}" ]
+}
+
 modemmanager_set_allowed_mode() {
 	local device="$1"
 	local interface="$2"
 	local allowedmode="$3"
+
+	if modemmanager_modes_match "${device}" "${allowedmode}" "none"; then
+		echo "allowed mode already '${allowedmode}', skipping"
+		return 0
+	fi
 
 	echo "setting allowed mode to '${allowedmode}'"
 	mmcli --modem="${device}" --set-allowed-modes="${allowedmode}" || {
@@ -629,6 +654,11 @@ modemmanager_set_preferred_mode() {
 		return 1
 	}
 
+	if modemmanager_modes_match "${device}" "${allowedmode}" "${preferredmode}"; then
+		echo "preferred mode already '${preferredmode}' (${allowedmode}), skipping"
+		return 0
+	fi
+
 	echo "setting preferred mode to '${preferredmode}' (${allowedmode})"
 	mmcli --modem="${device}" \
 		--set-preferred-mode="${preferredmode}" \
@@ -756,11 +786,12 @@ proto_modemmanager_setup() {
 	local init_iptype init_allowedauth
 	local init_password init_user init_apn
 
-	local address prefix gateway mtu dns1 dns2
+	local address prefix gateway mtu cfg_mtu dns1 dns2
 
 	json_get_vars device apn allowedauth username password
 	json_get_vars pincode iptype sourcefilter plmn metric signalrate allow_roaming
 	json_get_vars allowedmode preferredmode force_connection
+	json_get_var cfg_mtu mtu
 
 	json_get_vars init_epsbearer
 	json_get_vars init_iptype init_allowedauth
@@ -1030,6 +1061,7 @@ proto_modemmanager_setup() {
 			prefix=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv4-config.prefix")
 			gateway=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv4-config.gateway")
 			mtu=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv4-config.mtu")
+			[ -n "${cfg_mtu}" ] && mtu="${cfg_mtu}"
 			dns1=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv4-config.dns.value\[1\]")
 			dns2=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv4-config.dns.value\[2\]")
 			modemmanager_connected_method_static_ipv4 "${interface}" "${beareriface}" "${address}" "${prefix}" "${gateway}" "${mtu}" "${dns1}" "${dns2}" "${metric}"
@@ -1057,6 +1089,7 @@ proto_modemmanager_setup() {
 			prefix=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv6-config.prefix")
 			gateway=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv6-config.gateway")
 			mtu=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv6-config.mtu")
+			[ -n "${cfg_mtu}" ] && mtu="${cfg_mtu}"
 			dns1=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv6-config.dns.value\[1\]")
 			dns2=$(modemmanager_get_field "${bearerstatus}" "bearer.ipv6-config.dns.value\[2\]")
 			modemmanager_connected_method_static_ipv6 "${interface}" "${beareriface}" "${address}" "${prefix}" "${gateway}" "${mtu}" "${dns1}" "${dns2}" "${metric}"

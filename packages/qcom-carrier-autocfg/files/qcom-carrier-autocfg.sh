@@ -651,7 +651,7 @@ provision_network() {
 		*hmu05*|*hmuf02v5*|*mifib-v12*|*uz801*|*uf02*|*jz08u-v10*) target_eps="none" ;;
 	esac
 	case "$(cat "$BOARD_NAME_FILE" 2>/dev/null)" in
-		*jz08u-v10*) target_allowed=""; target_preferred="" ;;
+		*jz08u-v10*) target_allowed="2g|3g|4g"; target_preferred="4g" ;;
 	esac
 
 	cur_apn=$(uci -q get network.modem.apn || echo "")

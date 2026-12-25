@@ -1,8 +1,16 @@
 #!/bin/sh
 
 # SPDX-License-Identifier: CC0-1.0
-# Overrides /usr/lib/ModemManager/connection.d/10-report-down so an IMS bearer
-# disconnect never tears down or loops netifd's default data WAN interface.
+# 2022 Aleksander Morgado <aleksander@aleksander.es>
+#
+# Automatically report to netifd that the underlying modem
+# is really disconnected.
+#
+# Guard against non-WAN bearers (e.g. IMS bearer managed by imsdcm): ModemManager
+# invokes connection.d scripts for every bearer, so ignore any disconnect whose
+# APN is "ims", whose bearer path is not the netifd-owned bearer recorded in
+# /var/run/modemmanager-netifd-<iface>.bearer, or whose data port differs from
+# the interface's l3_device.
 
 [ $# -lt 4 ] && exit 1
 
@@ -28,6 +36,13 @@ CFG=$(mm_get_modem_config "${MODEM_DEVICE}")
 BEARER_STATUS=$(mmcli --bearer="${BEARER_PATH}" --output-keyvalue 2>/dev/null)
 APN=$(modemmanager_get_field "${BEARER_STATUS}" "bearer.properties.apn")
 [ "${APN}" = "ims" ] && exit 0
+
+STATEFILE="/var/run/modemmanager-netifd-${CFG}.bearer"
+if [ -r "${STATEFILE}" ]; then
+	OWNED_BEARER=$(sed -n '3p' "${STATEFILE}" 2>/dev/null)
+	[ -n "${OWNED_BEARER}" ] && [ "${BEARER_PATH}" != "${OWNED_BEARER}" ] && exit 0
+fi
+
 L3=$(ifstatus "${CFG}" | jsonfilter -e "@.l3_device")
 [ -n "${INTERFACE}" ] && [ "${INTERFACE}" != "--" ] && [ -n "${L3}" ] && \
 	[ "${INTERFACE}" != "${L3}" ] && exit 0

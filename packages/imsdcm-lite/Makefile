@@ -44,7 +44,7 @@ endef
 
 define Package/imsdcm-lite/install
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/init.d $(1)/etc/rc.d \
-		$(1)/etc/hotplug.d/wwan $(1)/etc/ModemManager/connection.d
+		$(1)/etc/hotplug.d/wwan
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/imsdcm $(1)/usr/sbin/imsdcm
 	$(INSTALL_BIN) ./files/ims-profile-setup $(1)/usr/sbin/ims-profile-setup
 	$(INSTALL_BIN) ./files/ims-profile-watch $(1)/usr/sbin/ims-profile-watch
@@ -55,7 +55,6 @@ define Package/imsdcm-lite/install
 	$(LN) ../init.d/ims-profile $(1)/etc/rc.d/S94ims-profile
 	$(LN) ../init.d/ims-profile-watch $(1)/etc/rc.d/S97ims-profile-watch
 	$(INSTALL_BIN) ./files/20-ims-profile $(1)/etc/hotplug.d/wwan/20-ims-profile
-	$(INSTALL_BIN) ./files/10-report-down $(1)/etc/ModemManager/connection.d/10-report-down
 endef
 
 $(eval $(call BuildPackage,imsdcm-lite))

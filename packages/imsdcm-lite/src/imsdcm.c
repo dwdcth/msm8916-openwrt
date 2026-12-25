@@ -252,14 +252,18 @@ static int wait_attached(char *mpath, size_t cap) {
 			run_cmd(cmd, out, sizeof(out));
 			if (get_kv_field(out, "modem.3gpp.packet-service-state", val, sizeof(val)) == 0 &&
 			    strcmp(val, "attached") == 0) {
-				/* Give netifd up to 5s to claim wwan0 for default data first. */
-				time_t w = mono_sec() + 5;
+				/* Give netifd up to 25s to claim wwan0 for default data first. */
+				time_t w = mono_sec() + 25;
 				while (mono_sec() < w && !g_stop) {
 					char uout[512];
 					run_cmd("ifstatus modem 2>/dev/null | grep -q '\"up\": true' && echo UP", uout, sizeof(uout));
 					if (strstr(uout, "UP")) break;
 					usleep(500000);
 				}
+				/* Ensure ims-profile-setup has flagged profile IMCN=1 / PCSCF-via-PCO=1. */
+				time_t pw = mono_sec() + 5;
+				while (mono_sec() < pw && !g_stop && access("/var/run/ims-profile-ready", F_OK) != 0)
+					usleep(200000);
 				return 0;
 			}
 		}
@@ -535,8 +539,9 @@ int main(void) {
 			if (slot < 0) slot = 0;
 
 			char cmd[256], out[4096], bpath[128] = {0};
+			const char *iptype = (fam == 1) ? "ipv6" : (fam == 0) ? "ipv4" : "ipv4v6";
 			snprintf(cmd, sizeof(cmd),
-				 "timeout 20 mmcli -m any --create-bearer='apn=%s,ip-type=ipv4v6' 2>&1", apn);
+				 "timeout 20 mmcli -m any --create-bearer='apn=%s,ip-type=%s' 2>&1", apn, iptype);
 			run_cmd(cmd, out, sizeof(out));
 			char *bp = strstr(out, "/org/freedesktop/ModemManager1/Bearer/");
 			if (!bp) {

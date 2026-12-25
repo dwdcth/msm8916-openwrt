@@ -1,0 +1,35 @@
+#!/bin/sh
+# Simple LTE band lock/unlock helper for Qualcomm MSM8916 (ModemManager).
+# Usage: lte-band [status|b1|b3|b1+b3|all|<mmcli-band-list>]
+
+ALL_BANDS="egsm|dcs|utran-1|utran-5|utran-8|eutran-1|eutran-2|eutran-3|eutran-5|eutran-7|eutran-8|eutran-20|eutran-39|eutran-40"
+
+show_status() {
+	mmcli -m any -K 2>/dev/null | grep -E "current-bands|current-modes|registration-state|signal-quality|access-technologies"
+	qmicli -p -d /dev/wwan0qmi0 --nas-get-rf-band-info 2>/dev/null | grep -E "Radio Interface|Active Band|Active Channel"
+	qmicli -p -d /dev/wwan0qmi0 --nas-get-signal-info 2>/dev/null | grep -E "RSSI|RSRQ|RSRP|SNR"
+}
+
+case "${1:-status}" in
+	status)
+		show_status
+		;;
+	b1|B1)
+		mmcli -m any --set-current-bands="eutran-1"
+		;;
+	b3|B3)
+		mmcli -m any --set-current-bands="eutran-3"
+		;;
+	b1+b3|B1+B3)
+		mmcli -m any --set-current-bands="eutran-1|eutran-3"
+		;;
+	all|ALL|auto)
+		mmcli -m any --set-current-bands="$ALL_BANDS"
+		;;
+	-h|--help)
+		echo "Usage: lte-band [status | b1 | b3 | b1+b3 | all | <mmcli-bands>]"
+		;;
+	*)
+		mmcli -m any --set-current-bands="$1"
+		;;
+esac
